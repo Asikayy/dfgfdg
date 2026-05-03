@@ -1,0 +1,263 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>НЕЙРО-КОННЕКТ 2.0</title>
+    <style>
+        :root {
+            --bg: #0a0e17;
+            --accent: #00d2ff;
+            --success: #00ff88;
+            --error: #ff416c;
+            --glass: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            background: var(--bg);
+            background-image: linear-gradient(45deg, #0a0e17 0%, #16213e 100%);
+            color: #fff;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Навигация уровней */
+        .header {
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            background: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+        }
+
+        .lvl-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--glass-border);
+            transition: 0.5s;
+        }
+
+        .lvl-indicator.active {
+            background: var(--accent);
+            box-shadow: 0 0 15px var(--accent);
+            transform: scale(1.2);
+        }
+
+        /* Игровое поле */
+        .game-container {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .mission-title {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 30px;
+            text-align: center;
+            background: linear-gradient(to right, #fff, var(--accent));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .nodes-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            max-width: 900px;
+            width: 100%;
+        }
+
+        .node {
+            background: var(--glass);
+            border: 1px solid var(--glass-border);
+            border-radius: 15px;
+            padding: 20px;
+            text-align: center;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(5px);
+            user-select: none;
+        }
+
+        .node:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: var(--accent);
+            transform: translateY(-3px);
+        }
+
+        /* Состояния */
+        .node.correct {
+            background: var(--success);
+            color: #000;
+            border-color: var(--success);
+            font-weight: bold;
+            box-shadow: 0 0 20px rgba(0, 255, 136, 0.3);
+            pointer-events: none;
+        }
+
+        .node.wrong {
+            background: var(--error);
+            border-color: var(--error);
+            animation: shake 0.4s ease;
+        }
+
+        /* Статус бар */
+        .footer {
+            padding: 30px;
+            text-align: center;
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        #status-text {
+            font-size: 18px;
+            letter-spacing: 1px;
+            color: var(--accent);
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        @keyframes fadeOutIn {
+            0% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0; transform: scale(0.95); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        .animate-level { animation: fadeOutIn 0.6s ease; }
+    </style>
+</head>
+<body>
+
+    <div class="header" id="indicators">
+        <!-- Индикаторы уровней создаются скриптом -->
+    </div>
+
+    <div class="game-container" id="level-container">
+        <div class="mission-title" id="mission-name">Загрузка...</div>
+        <div class="nodes-grid" id="field"></div>
+    </div>
+
+    <div class="footer">
+        <div id="status-text">Соберите цепочку импульса</div>
+    </div>
+
+<script>
+    const levels = [
+        {
+            name: "🔥 Уровень 1: Горячий предмет",
+            description: "Что происходит, когда вы коснулись горячего?",
+            order: ["Рецептор в коже", "Нерв к спине", "Спинной мозг", "Нерв к мышце", "Одергивание руки"],
+        },
+        {
+            name: "🦴 Уровень 2: Проверка колена",
+            description: "Реакция на удар врачебным молоточком",
+            order: ["Удар по сухожилию", "Чувствительный путь", "Центр в позвоночнике", "Сокращение мышцы"],
+        },
+        {
+            name: "🦶 Уровень 3: Острый гвоздь",
+            description: "Сложная реакция: убрать ногу и сохранить равновесие",
+            order: ["Укол стопы", "Вставочный нейрон", "Сгибание одной ноги", "Опора на вторую ногу"],
+        }
+    ];
+
+    let currentLvlIdx = 0;
+    let progress = 0;
+
+    function initIndicators() {
+        const container = document.getElementById('indicators');
+        container.innerHTML = '';
+        levels.forEach((_, i) => {
+            const dot = document.createElement('div');
+            dot.className = `lvl-indicator ${i === currentLvlIdx ? 'active' : ''}`;
+            container.appendChild(dot);
+        });
+    }
+
+    function loadLevel(idx) {
+        if (idx >= levels.length) {
+            document.getElementById('level-container').innerHTML = `
+                <div class="mission-title">🎉 ПОЗДРАВЛЯЕМ!</div>
+                <p>Все нейронные связи восстановлены. Вы мастер биологии!</p>
+                <button onclick="location.reload()" style="padding:10px 20px; cursor:pointer">Играть снова</button>
+            `;
+            return;
+        }
+
+        currentLvlIdx = idx;
+        progress = 0;
+        initIndicators();
+
+        const level = levels[idx];
+        const field = document.getElementById('field');
+        const title = document.getElementById('mission-name');
+        const status = document.getElementById('status-text');
+
+        // Анимация смены уровня
+        document.getElementById('level-container').classList.add('animate-level');
+        setTimeout(() => document.getElementById('level-container').classList.remove('animate-level'), 600);
+
+        title.innerText = level.name;
+        status.innerText = level.description;
+        status.style.color = "var(--accent)";
+        field.innerHTML = '';
+
+        // Создаем перемешанные кнопки
+        const shuffled = [...level.order].sort(() => Math.random() - 0.5);
+        shuffled.forEach(text => {
+            const div = document.createElement('div');
+            div.className = 'node';
+            div.innerText = text;
+            div.onclick = () => handleNodeClick(text, div);
+            field.appendChild(div);
+        });
+    }
+
+    function handleNodeClick(text, element) {
+        const level = levels[currentLvlIdx];
+        const status = document.getElementById('status-text');
+
+        if (text === level.order[progress]) {
+            element.classList.add('correct');
+            progress++;
+            
+            if (progress === level.order.length) {
+                status.innerText = "ОТЛИЧНО! Связь установлена.";
+                status.style.color = "var(--success)";
+                
+                // Автопереход через 1.5 секунды
+                setTimeout(() => {
+                    loadLevel(currentLvlIdx + 1);
+                }, 1500);
+            } else {
+                status.innerText = "Верно! Что дальше?";
+                status.style.color = "var(--success)";
+            }
+        } else {
+            element.classList.add('wrong');
+            status.innerText = "Ошибка в цепи! Попробуйте еще раз.";
+            status.style.color = "var(--error)";
+            setTimeout(() => element.classList.remove('wrong'), 400);
+        }
+    }
+
+    // Запуск
+    loadLevel(0);
+</script>
+</body>
+</html>
